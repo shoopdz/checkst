@@ -289,16 +289,16 @@
 <div class="container">
     
     <div class="header">
-        <h1><i class="fa-solid fa-chart-line"></i> لوحة مراقبة المتاجر</h1>
+        <h2><i class="fa-solid fa-chart-line"></i> لوحة مراقبة</h2>
        
     </div>
 
-    <div style="display: none;" class="search-container">
+    <div class="search-container">
         <input type="text" id="search" placeholder="ابحث عن متجر بالاسم...">
         <i class="fa-solid fa-search"></i>
     </div>
 
-    <div class="stats-grid">
+    <div style="display: none;" class="stats-grid">
         <div class="stat-card stat-online">
             <div class="stat-info">
                 <h3>تعمل بكفاءة</h3>
@@ -335,7 +335,7 @@
 <div class="actions-grid">
 
   <!-- 🚀 فحص المتاجر -->
-  <div class="action-card">
+  <div style="display: none;" class="action-card">
     <h3>🚀 فحص المتاجر</h3>
     <p>تشغيل فحص شامل لجميع المتاجر</p>
 
@@ -346,19 +346,7 @@
     <div id="checkStatus" class="status-box hidden"></div>
   </div>
 
-  <!-- ➕ إضافة متجر -->
-  <div class="action-card">
-    <h3>➕ إضافة متجر</h3>
 
-    <input id="storeName" placeholder="اسم المتجر">
-    <input id="storeUrl" placeholder="رابط المتجر">
-
-    <button onclick="addStore()" class="btn-success" id="addBtn">
-      إضافة متجر
-    </button>
-
-    <div id="addStatus" class="status-box hidden"></div>
-  </div>
 
 </div>
 <style>
@@ -447,11 +435,13 @@
     <div class="table-container">
         <table>
             <thead>
-                <tr>
-                    <th>اسم المتجر</th>
-                    <th>حالة الاتصال</th>
-                    <th>آخر فحص زمني</th>
-                </tr>
+<tr>
+    <th><input type="checkbox" id="selectAll"></th>
+    <th>اسم المتجر</th>
+    <th>حالة الاتصال</th>
+    <th>نتيجة الفحص المحدد</th>
+    <th>آخر فحص زمني</th>
+</tr>
             </thead>
             <tbody id="table">
                 <tr>
@@ -469,125 +459,206 @@
 </div>
 
 <script>
-// 🔗 API الخاص بك
-const API = "https://script.google.com/macros/s/AKfycbxRbZMHsjx53AoRFJdCfN0qLw2YQ0eWSdpIGeHUh6hBB5EeTO0scyt0NIympjUp1Z2T/exec";
+
+const API = "https://script.google.com/macros/s/AKfycbz7a3M0zTfuvXOUYSPxX7i38LqVc-j_XBSuM8beXDFtYy45TR1PMqwbmqYhBIdzlrMi/exec";
 
 let storesData = [];
 let searchQuery = "";
+let selectedCheckResults = {};
 
-// 🧠 ترجمة الحالات وإعطائها التنسيق المناسب
 function translateStatus(status) {
-    switch (status.toUpperCase()) {
+
+    switch ((status || "").toUpperCase()) {
+
         case "ONLINE":
             return { text: "يعمل متصل", class: "badge-online", icon: "fa-check" };
+
         case "AUTH ERROR":
             return { text: "فقدان الصلاحيات", class: "badge-auth", icon: "fa-lock" };
+
         case "NOT FOUND":
             return { text: "الرابط غير موجود", class: "badge-error", icon: "fa-link-slash" };
+
         case "SERVER ERROR":
             return { text: "خطأ في السيرفر", class: "badge-error", icon: "fa-server" };
+
         case "REDIRECT":
             return { text: "تحويل / تسجيل دخول", class: "badge-redirect", icon: "fa-arrow-right-arrow-left" };
+
+            case "NEW":
+    return {
+        text: "جديد",
+        class: "badge-auth",
+        icon: "fa-plus"
+    };
+
         case "OFFLINE":
             return { text: "غير متصل", class: "badge-offline", icon: "fa-wifi" };
+
+
+
         default:
-            return { text: status, class: "badge-offline", icon: "fa-question" };
+            return { text: status || "-", class: "badge-offline", icon: "fa-question" };
     }
 }
 
-// 📥 جلب البيانات
 async function loadData() {
+
     try {
+
         const res = await fetch(API);
         const data = await res.json();
-        
+
         storesData = data;
-        
-        // تطبيق البحث الحالي إذا كان المستخدم قد كتب شيئاً أثناء التحديث
+
         applyFilterAndRender();
-        
+
     } catch (e) {
-        console.error("Error loading data", e);
+
+        console.error(e);
+
         document.getElementById("table").innerHTML = `
-            <tr>
-                <td colspan="3" style="text-align: center; color: var(--error); padding: 2rem;">
-                    <i class="fa-solid fa-triangle-exclamation fa-2x mb-2"></i>
-                    <p>عذراً، حدث خطأ أثناء الاتصال بالخادم.</p>
-                </td>
-            </tr>
+        <tr>
+            <td colspan="5" style="text-align:center;padding:30px">
+                فشل الاتصال بالخادم
+            </td>
+        </tr>
         `;
     }
 }
 
-// 🎯 تطبيق فلتر البحث وعرض البيانات
 function applyFilterAndRender() {
+
     let filteredData = storesData;
-    
-    if (searchQuery.trim() !== "") {
-        filteredData = storesData.filter(s => 
-            s.store.toLowerCase().includes(searchQuery.toLowerCase())
+
+    const q = searchQuery.trim().toLowerCase();
+
+    if(q){
+
+        filteredData = storesData.filter(store =>
+            (store.store || "")
+            .toLowerCase()
+            .includes(q)
         );
+
     }
-    
+
     render(filteredData, storesData);
 }
 
-// 🧠 عرض البيانات في الواجهة
 function render(displayData, fullData) {
+
     const table = document.getElementById("table");
+
     let htmlContent = "";
 
-    // حساب الإحصائيات بناءً على كل البيانات (وليس فقط نتائج البحث)
-    let online = 0, auth = 0, errors = 0, offline = 0;
+    let online = 0;
+    let auth = 0;
+    let errors = 0;
+    let offline = 0;
 
     fullData.forEach(store => {
-        const s = store.status.toUpperCase();
+
+        const s = (store.status || "").toUpperCase();
+
         if (s === "ONLINE") online++;
         else if (s === "AUTH ERROR") auth++;
         else if (s === "OFFLINE" || s === "REDIRECT") offline++;
         else errors++;
+
     });
 
-    // تحديث الأرقام
     document.getElementById("onlineCount").textContent = online;
     document.getElementById("authCount").textContent = auth;
     document.getElementById("errorCount").textContent = errors;
     document.getElementById("offlineCount").textContent = offline;
 
-    // بناء الجدول
-    if (displayData.length === 0) {
+    if (!displayData.length) {
+
         htmlContent = `
-            <tr>
-                <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 3rem;">
-                    لا توجد متاجر مطابقة للبحث.
-                </td>
-            </tr>
+        <tr>
+            <td colspan="5" style="text-align:center;padding:30px">
+                لا توجد بيانات
+            </td>
+        </tr>
         `;
+
     } else {
+
         displayData.forEach(store => {
+
             const statusInfo = translateStatus(store.status);
-            
-            // تنسيق التاريخ بطريقة احترافية
-            let dateStr = "غير متوفر";
+
+            let dateStr = "-";
+
             if (store.lastCheck) {
-                const dateObj = new Date(store.lastCheck);
-                dateStr = dateObj.toLocaleString("ar-DZ", { 
-                    year: 'numeric', month: 'short', day: 'numeric',
-                    hour: '2-digit', minute:'2-digit'
+
+                dateStr = new Date(store.lastCheck)
+                .toLocaleString("ar-DZ", {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit"
                 });
+
             }
 
+            let selectedStatus = "-";
+
+if(selectedCheckResults[store.store]){
+
+    const s = selectedCheckResults[store.store];
+
+    let cls = "selected-offline";
+
+    if(s === "ONLINE"){
+        cls = "selected-online";
+    }
+    else if(s === "AUTH ERROR"){
+        cls = "selected-auth";
+    }
+    else if(s === "OFFLINE"){
+        cls = "selected-offline";
+    }
+    else{
+        cls = "selected-error";
+    }
+
+    selectedStatus =
+      `<span class="${cls}">${s}</span>`;
+}
+
             htmlContent += `
-                <tr>
-                    <td class="store-name">${store.store}</td>
-                    <td>
-                        <span class="badge ${statusInfo.class}">
-                            <i class="fa-solid ${statusInfo.icon}"></i>
-                            ${statusInfo.text}
-                        </span>
-                    </td>
-                    <td class="date-cell">${dateStr} <i class="fa-regular fa-clock ml-1"></i></td>
-                </tr>
+            <tr>
+
+                <td>
+                    <input
+                        type="checkbox"
+                        class="store-check"
+                        value="${store.store}">
+                </td>
+
+                <td class="store-name">
+                    ${store.store}
+                </td>
+
+                <td>
+                    <span class="badge ${statusInfo.class}">
+                        <i class="fa-solid ${statusInfo.icon}"></i>
+                        ${statusInfo.text}
+                    </span>
+                </td>
+
+                <td>
+                    ${selectedStatus}
+                </td>
+
+                <td class="date-cell">
+                    ${dateStr}
+                </td>
+
+            </tr>
             `;
         });
     }
@@ -595,20 +666,35 @@ function render(displayData, fullData) {
     table.innerHTML = htmlContent;
 }
 
-// 🔍 الاستماع لحدث البحث
-document.getElementById("search").addEventListener("input", (e) => {
+document.getElementById("search").addEventListener("input", e => {
+
     searchQuery = e.target.value;
+
     applyFilterAndRender();
+
 });
 
-// 🚀 التشغيل المبدئي
 loadData();
 
-// 🔄 تحديث تلقائي كل 10 ثواني
-setInterval(loadData, 10000);
+setInterval(loadData, 60000);
 
 </script>
+ <script>
+    function showPopup(title,message){
 
+    document.getElementById("popupTitle").textContent = title;
+    document.getElementById("popupMessage").textContent = message;
+
+    document.getElementById("popup")
+    .classList.remove("hidden");
+}
+
+function closePopup(){
+
+    document.getElementById("popup")
+    .classList.add("hidden");
+}
+ </script>
 <script>
 // تسجيل الـ Service Worker لتفعيل خصائص التطبيق
 if ('serviceWorker' in navigator) {
@@ -665,10 +751,12 @@ async function startCheck() {
   btn.disabled = false;
 }
 </script>
+
+
 <script>
 async function addStore() {
 
-  const btn = document.getElementById("addBtn");
+  const btn = document.getElementById("modalAddBtn");
   const box = document.getElementById("addStatus");
 
   const name = document.getElementById("storeName").value;
@@ -700,7 +788,11 @@ async function addStore() {
 
     box.className = "status-box status-success";
     box.innerHTML = "✅ تم إضافة المتجر بنجاح";
+setTimeout(() => {
 
+    closeAddModal();
+
+}, 1000);
     document.getElementById("storeName").value = "";
     document.getElementById("storeUrl").value = "";
 
@@ -714,6 +806,376 @@ async function addStore() {
   }
 
   btn.disabled = false;
+}
+
+
+
+async function checkSelectedStores() {
+
+  const stores = [...document.querySelectorAll(".store-check:checked")]
+    .map(x => x.value);
+
+  if (!stores.length) {
+    alert("اختر متجراً واحداً على الأقل");
+    return;
+  }
+
+  try {
+
+    const res = await fetch(API, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "checkSelected",
+        stores
+      })
+    });
+
+    const data = await res.json();
+
+    if (data.error) {
+      alert(data.error);
+      return;
+    }
+
+    selectedCheckResults = {};
+
+    data.data.forEach(item => {
+
+      selectedCheckResults[item.store] = item.status;
+
+    });
+
+    applyFilterAndRender();
+
+    showPopup(
+    "اكتمل الفحص",
+    `تم فحص ${data.checked} متجر بنجاح`
+);
+
+  } catch (e) {
+
+   showPopup(
+    "خطأ",
+    data.error
+);
+
+  }
+}
+
+
+document.addEventListener("change", function(e){
+
+    if(e.target.id === "selectAll"){
+
+        document.querySelectorAll(".store-check")
+        .forEach(cb => {
+            cb.checked = e.target.checked;
+        });
+
+    }
+
+});
+
+
+document.addEventListener("change", e => {
+
+    if(e.target.classList.contains("store-check")){
+
+        document.getElementById("selectedCount").textContent =
+            document.querySelectorAll(".store-check:checked").length;
+
+    }
+
+});
+</script>
+
+<style>
+    .selected-online{
+    background: rgba(16,185,129,.15);
+    color:#10b981;
+    padding:6px 12px;
+    border-radius:20px;
+    font-weight:bold;
+}
+
+.selected-auth{
+    background: rgba(249,115,22,.15);
+    color:#f97316;
+    padding:6px 12px;
+    border-radius:20px;
+    font-weight:bold;
+}
+
+.selected-error{
+    background: rgba(239,68,68,.15);
+    color:#ef4444;
+    padding:6px 12px;
+    border-radius:20px;
+    font-weight:bold;
+}
+
+.selected-offline{
+    background: rgba(100,116,139,.15);
+    color:#94a3b8;
+    padding:6px 12px;
+    border-radius:20px;
+    font-weight:bold;
+}
+
+#floatingCheckBtn{
+    position: fixed;
+    bottom: 25px;
+    left: 25px;
+    width: 65px;
+    height: 65px;
+    border: none;
+    border-radius: 50%;
+    background: #3b82f6;
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+    z-index: 9999;
+
+    box-shadow:
+      0 10px 25px rgba(59,130,246,.35);
+
+    transition: .25s;
+}
+
+#floatingCheckBtn:hover{
+    transform: scale(1.08);
+}
+
+#floatingCheckBtn:active{
+    transform: scale(.95);
+}
+
+#selectedCount{
+    position:absolute;
+    top:-5px;
+    right:-5px;
+    min-width:22px;
+    height:22px;
+    background:#ef4444;
+    color:white;
+    border-radius:50%;
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:bold;
+}
+.store-check,
+#selectAll{
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+}
+</style>
+
+<button id="floatingCheckBtn" onclick="checkSelectedStores()">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <span id="selectedCount">0</span>
+</button>
+
+<div id="popup" class="popup hidden">
+  <div class="popup-box">
+      <div class="popup-icon">✅</div>
+      <h3 id="popupTitle">تم بنجاح</h3>
+      <p id="popupMessage"></p>
+      <button onclick="closePopup()">إغلاق</button>
+  </div>
+</div>
+
+<style>
+    .popup{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.55);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    z-index:999999;
+    backdrop-filter:blur(4px);
+}
+
+.popup.hidden{
+    display:none;
+}
+
+.popup-box{
+    width:320px;
+    max-width:90%;
+    background:#1e293b;
+    border-radius:20px;
+    padding:25px;
+    text-align:center;
+    border:1px solid rgba(255,255,255,.08);
+    animation:popupShow .25s ease;
+}
+
+.popup-icon{
+    font-size:55px;
+    margin-bottom:10px;
+}
+
+.popup-box h3{
+    margin-bottom:10px;
+}
+
+.popup-box p{
+    color:#94a3b8;
+    margin-bottom:20px;
+}
+
+.popup-box button{
+    border:none;
+    background:#3b82f6;
+    color:white;
+    padding:10px 25px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+@keyframes popupShow{
+    from{
+        transform:scale(.8);
+        opacity:0;
+    }
+    to{
+        transform:scale(1);
+        opacity:1;
+    }
+}
+</style>
+
+
+<button id="floatingAddBtn" onclick="openAddModal()">
+    <i class="fa-solid fa-plus"></i>
+</button>
+
+<div id="addModal" class="popup hidden">
+
+    <div class="popup-box">
+
+        <div class="popup-icon">➕</div>
+
+        <h3>إضافة متجر جديد</h3>
+
+        <input
+            id="storeName"
+            placeholder="اسم المتجر">
+
+        <input
+            id="storeUrl"
+            placeholder="رابط المتجر">
+
+        <div class="modal-actions">
+
+           <button
+    id="modalAddBtn"
+    onclick="addStore()"
+    class="btn-success">
+    إضافة
+</button>
+
+            <button
+                onclick="closeAddModal()">
+
+                إلغاء
+            </button>
+
+        </div>
+
+        <div id="addStatus"
+             class="status-box hidden"></div>
+
+    </div>
+
+</div>
+
+
+<style>
+    #floatingAddBtn{
+
+    position: fixed;
+
+    bottom: 25px;
+
+    left: 105px;
+
+    width: 65px;
+    height: 65px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: #10b981;
+
+    color: white;
+
+    font-size: 24px;
+
+    cursor: pointer;
+
+    z-index: 999999;
+
+    box-shadow:
+      0 10px 25px rgba(16,185,129,.35);
+
+    transition: .25s;
+}
+
+#floatingAddBtn:hover{
+    transform: scale(1.08);
+}
+
+
+.popup-box input{
+
+    width:100%;
+
+    padding:12px;
+
+    margin-bottom:10px;
+
+    border-radius:10px;
+
+    border:1px solid rgba(255,255,255,.1);
+
+    background:#0f172a;
+
+    color:white;
+}
+
+.modal-actions{
+
+    display:flex;
+
+    gap:10px;
+
+    margin-top:15px;
+}
+
+.modal-actions button{
+
+    flex:1;
+}
+</style>
+
+<script>
+    function openAddModal(){
+
+    document
+    .getElementById("addModal")
+    .classList.remove("hidden");
+}
+
+function closeAddModal(){
+
+    document
+    .getElementById("addModal")
+    .classList.add("hidden");
 }
 </script>
 </body>
